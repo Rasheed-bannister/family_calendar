@@ -8,6 +8,9 @@ updates:
   # updates pyproject.toml and uv.lock together.
   - package-ecosystem: "uv"
     directory: "/"
+    # Changes land on staging before main. Applies to these scheduled version
+    # updates only; Dependabot security updates still target the default branch.
+    target-branch: "staging"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -27,9 +30,32 @@ updates:
       - dependency-name: "google-*"
         update-types: ["version-update:semver-major"]
 
+  # Frontend dependencies. Minor and patch bumps are grouped into one weekly PR.
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    target-branch: "staging"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:00"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "javascript"
+    commit-message:
+      prefix: "chore"
+      prefix-development: "chore"
+      include: "scope"
+    groups:
+      frontend-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
   # GitHub Actions
   - package-ecosystem: "github-actions"
     directory: "/"
+    target-branch: "staging"
     schedule:
       interval: "weekly"
       day: "monday"
