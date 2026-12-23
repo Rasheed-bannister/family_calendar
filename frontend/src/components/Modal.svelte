@@ -30,8 +30,7 @@
 
 {#if open}
   <div
-    class="backdrop"
-    class:keyboard-room={keyboardRoom}
+    class={["backdrop", { "keyboard-room": keyboardRoom }]}
     role="presentation"
     transition:fade={{ duration: 150 }}
     onpointerdown={(e) => {
@@ -67,7 +66,6 @@
     padding: 16px;
     background: rgba(0, 0, 0, 0.6);
     backdrop-filter: blur(5px);
-    -webkit-backdrop-filter: blur(5px);
   }
   .backdrop.keyboard-room {
     align-items: flex-start;

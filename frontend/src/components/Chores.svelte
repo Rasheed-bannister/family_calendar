@@ -122,12 +122,11 @@
           <h3 class="person">{group.person}</h3>
           <ul class="list">
             {#each group.chores as chore (chore.id)}
-              <li class="item" class:completed={chore.status === "completed"}>
+              <li class={["item", { completed: chore.status === "completed" }]}>
                 {#if chore.status === "completed"}
                   <button
                     type="button"
-                    class="delete"
-                    class:revealed={swipedId === chore.id}
+                    class={["delete", { revealed: swipedId === chore.id }]}
                     tabindex={swipedId === chore.id ? 0 : -1}
                     aria-label="Remove chore"
                     aria-hidden={swipedId !== chore.id}
@@ -138,8 +137,7 @@
                 {/if}
                 <button
                   type="button"
-                  class="row"
-                  class:dragging={dragId === chore.id}
+                  class={["row", { dragging: dragId === chore.id }]}
                   style:transform="translateX({offsetFor(chore)}px)"
                   aria-pressed={chore.status === "completed"}
                   onpointerdown={(e) => onPointerDown(e, chore)}
