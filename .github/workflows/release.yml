@@ -6,10 +6,18 @@ on:
       - 'v*'
 
 permissions:
+  actions: read
   contents: write
 
 jobs:
+  # Tests are skipped when CI already passed on exactly the tagged code.
+  gate:
+    uses: ./.github/workflows/already-passed.yml
+    with:
+      workflow: ci.yml
+
   validate:
+    needs: gate
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
@@ -25,12 +33,13 @@ jobs:
     # No install step: `uv run` below creates the environment and syncs it from
     # uv.lock, which supplies pytest via the dev dependency group. The install this
     # replaces was doubly inert -- `uv run` re-syncs over anything staged ad-hoc
-    # (see the lint job in ci.yml and the pip-audit step in security.yml), and
+    # (see the lint job in ci.yml and the pip-audit step in dependency-audit.yml), and
     # `.[dev]` named an *extra* while `dev` is a dependency-group, so uv skipped it
     # with `does not have an extra named 'dev'` on every release run. The tests have
     # always been running against the locked versions, which is what a release
     # should validate anyway.
     - name: Run tests
+      if: needs.gate.outputs.skip != 'true'
       run: |
         uv run pytest -v --tb=short
       env:
