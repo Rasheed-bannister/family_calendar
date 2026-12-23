@@ -12,8 +12,8 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "types": ["vite/client", "vitest/globals", "node"],
-    "baseUrl": ".",
-    "paths": { "$lib/*": ["src/lib/*"], "$components/*": ["src/components/*"] }
+    "paths": { "$lib/*": ["./src/lib/*"], "$components/*": ["./src/components/*"] }
   },
+  "contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
   "include": ["src/**/*.ts", "src/**/*.svelte", "vite.config.ts"]
 }
