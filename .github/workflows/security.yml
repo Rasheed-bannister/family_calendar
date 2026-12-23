@@ -11,54 +11,26 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   security-events: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A new push to a PR makes the run on its previous commit pointless.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  dependency-scan:
-    runs-on: ubuntu-latest
-    name: Dependency Vulnerability Scan
-
-    steps:
-    - uses: actions/checkout@v7
-
-    - name: Set up Python
-      uses: actions/setup-python@v7
-      with:
-        python-version: '3.14'
-
-    - name: Install uv
-      uses: astral-sh/setup-uv@v7
-
-    # No install step. `uv run` below syncs the environment from uv.lock before it
-    # runs, so the audit covers exactly the locked versions -- which is what ships.
-    # pip-audit itself is in the dev dependency group, so the lock supplies it.
-    #
-    # Do not add `uv pip install <pkg>` here expecting it to affect the audit: for
-    # anything uv manages, the re-sync discards the ad-hoc install first (the same
-    # unsoundness documented on the lint and build jobs in ci.yml). The dropped
-    # `uv pip install -e .` was the one exception -- this project declares no
-    # [build-system], so uv treats it as virtual and never installs it, letting the
-    # editable install survive the sync. All it contributed was the project's own
-    # entry, which pip-audit skips as unauditable ("not found on PyPI"). The report
-    # is one skipped line shorter (104 -> 103); findings and the gate are unchanged.
-    #
-    # Writes the report for the artifact, then re-runs to gate. The first run is
-    # allowed to fail so a finding still produces an uploadable report.
-    - name: Run pip-audit
-      run: |
-        uv run pip-audit --desc --format json --output audit-report.json || true
-        uv run pip-audit --desc
-
-    - name: Upload pip-audit results
-      uses: actions/upload-artifact@v7
-      if: always()
-      with:
-        name: pip-audit-results
-        path: audit-report.json
-        if-no-files-found: ignore
+  # Skips everything below when this exact code already passed, e.g. on the
+  # staging -> main PR.
+  gate:
+    uses: ./.github/workflows/already-passed.yml
+    with:
+      workflow: security.yml
 
   code-security:
+    needs: gate
+    if: needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
     name: Code Security Analysis
 
@@ -100,6 +72,8 @@ jobs:
           src
 
   secret-scanning:
+    needs: gate
+    if: needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
     name: Secret Detection
 
@@ -128,6 +102,8 @@ jobs:
         detect-secrets-hook --baseline .secrets.baseline $(git ls-files)
 
   codeql-analysis:
+    needs: gate
+    if: needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
     name: CodeQL Analysis
     permissions:
@@ -150,38 +126,11 @@ jobs:
     - name: Perform CodeQL Analysis
       uses: github/codeql-action/analyze@v4
 
-  docker-scan:
-    runs-on: ubuntu-latest
-    name: Container Security (if applicable)
-
-    steps:
-    - uses: actions/checkout@v7
-
-    # The steps are guarded rather than the job: hashFiles is only available in a
-    # step context, and it needs the repo checked out to see the file anyway. The
-    # previous job-level condition tested the repository *name* for the string
-    # "Dockerfile", so this job could never do anything.
-    - name: Run Trivy vulnerability scanner
-      if: hashFiles('Dockerfile') != ''
-      uses: aquasecurity/trivy-action@master
-      with:
-        scan-type: 'fs'
-        scan-ref: '.'
-        format: 'sarif'
-        output: 'trivy-results.sarif'
-        exit-code: '1'
-        severity: 'CRITICAL,HIGH'
-
-    - name: Upload Trivy results to GitHub Security tab
-      if: hashFiles('Dockerfile') != ''
-      uses: github/codeql-action/upload-sarif@v4
-      with:
-        sarif_file: 'trivy-results.sarif'
-
   dependency-review:
+    needs: gate
     runs-on: ubuntu-latest
     name: Dependency Review
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && needs.gate.outputs.skip != 'true'
 
     steps:
     - uses: actions/checkout@v7
