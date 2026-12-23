@@ -6,8 +6,26 @@ on:
   pull_request:
     branches: [ main, staging ]
 
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A new push to a PR makes the run on its previous commit pointless.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # Skips everything below when this exact code already passed, e.g. on the
+  # staging -> main PR.
+  gate:
+    uses: ./.github/workflows/already-passed.yml
+    with:
+      workflow: ci.yml
+
   lint:
+    needs: gate
+    if: needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -35,8 +53,8 @@ jobs:
     # No install step: `uv run` creates the environment and syncs it from uv.lock,
     # which supplies every tool below via the dev dependency group. Do not add
     # `uv pip install <tool>` here -- `uv run` re-syncs before running and discards
-    # anything installed ad-hoc, the same unsoundness documented on the build job
-    # below. The `uv pip install -e ".[dev]"` that used to sit here was inert twice
+    # anything installed ad-hoc. Tools that are not in the lock belong in `uvx`.
+    # The `uv pip install -e ".[dev]"` that used to sit here was inert twice
     # over: discarded by the re-sync, and naming `dev` as an *extra* when it is a
     # dependency-group, so uv skipped that half with `does not have an extra named
     # 'dev'` on every run.
@@ -52,15 +70,18 @@ jobs:
       run: |
         uv run ruff check src tests
 
-    - name: Security check with bandit
+    # Bandit runs in security.yml.
+    - name: Check for dead code with vulture
       run: |
-        uv run bandit -r src -ll --skip B101
+        uv run vulture src --min-confidence 80
 
     - name: Type check with mypy
       run: |
         uv run mypy src --ignore-missing-imports --no-strict-optional || true
 
   test:
+    needs: gate
+    if: needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -77,46 +98,19 @@ jobs:
     - name: Install uv
       uses: astral-sh/setup-uv@v7
 
-    # No install step -- see the note on the lint job. pytest comes from the dev
-    # dependency group via `uv run`.
+    # No install step -- see the note on the lint job. pytest and pytest-cov come from
+    # the dev dependency group via `uv run`.
     - name: Run tests with pytest
       run: |
-        uv run pytest -v --tb=short
+        uv run pytest -v --tb=short --cov=src --cov-report=term-missing
       env:
         CALENDAR_WEATHER_LATITUDE: "40.7128"
         CALENDAR_WEATHER_LONGITUDE: "-74.0060"
         CALENDAR_TIMEZONE: "America/New_York"
-
-    # pytest-cov is in the dev dependency group, so uv.lock supplies it -- see the
-    # note on the lint job. It used to be installed here with `uv pip install`,
-    # which `uv run` discarded on its re-sync, so `--cov` was an unrecognised
-    # argument and this step failed on every run. `continue-on-error` hid that,
-    # coverage.xml was never written, and the upload below had nothing to send.
-    # Left gating for that reason: if coverage tooling breaks again, CI should say
-    # so rather than silently stop reporting.
-    #
-    # Same env as the test step above -- this re-runs the same suite.
-    - name: Generate test coverage report
-      run: |
-        uv run pytest --cov=src --cov-report=xml --cov-report=term-missing
-      env:
-        CALENDAR_WEATHER_LATITUDE: "40.7128"
-        CALENDAR_WEATHER_LONGITUDE: "-74.0060"
-        CALENDAR_TIMEZONE: "America/New_York"
-
-    # `files:` (plural). v7 of this action dropped the singular `file:`, which was
-    # reported as `Unexpected input(s) 'file'` on every run and ignored -- so the
-    # action fell back to searching for reports itself.
-    - name: Upload coverage to Codecov
-      uses: codecov/codecov-action@v7
-      with:
-        files: ./coverage.xml
-        flags: unittests
-        name: codecov-umbrella
-        fail_ci_if_error: false
-      continue-on-error: true
 
   frontend:
+    needs: gate
+    if: needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -143,36 +137,3 @@ jobs:
 
     - name: Build
       run: npm run build
-
-  build:
-    runs-on: ubuntu-latest
-    needs: [lint, test, frontend]
-
-    steps:
-    - uses: actions/checkout@v7
-
-    - name: Set up Python
-      uses: actions/setup-python@v7
-      with:
-        python-version: '3.14'
-
-    - name: Install uv
-      uses: astral-sh/setup-uv@v7
-
-    # Run the build tooling through uvx so each tool resolves its own dependencies
-    # in an isolated environment. `uv pip install X` followed by `uv run X` is
-    # unsound: `uv run` re-syncs the project environment from uv.lock first, which
-    # downgrades or removes anything installed ad-hoc. That is how twine 7.0.0 broke
-    # this job -- it needs packaging>=26.1, but `uv run` reset packaging to the
-    # locked 26.0, so twine failed on `from packaging import errors`.
-    - name: Build package
-      run: uvx --from build pyproject-build
-
-    - name: Check package
-      run: uvx twine check dist/*
-
-    - name: Upload artifacts
-      uses: actions/upload-artifact@v7
-      with:
-        name: dist
-        path: dist/

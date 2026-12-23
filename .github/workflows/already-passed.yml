@@ -1,0 +1,58 @@
+name: Already passed?
+
+# Reusable gate: has `workflow` already succeeded on exactly this code?
+#
+# Compares git *tree* hashes, not commits. A squash merge into staging, the
+# staging -> main PR, the merge into main and the release tag are all different
+# commits, but when their files are identical they share one tree. If any file
+# differs, or the lookup fails, `skip` is false and the checks run.
+#
+# Only runs that succeeded as a whole count, so a failure is never skipped over.
+
+on:
+  workflow_call:
+    inputs:
+      workflow:
+        description: File name of the workflow whose past runs are searched
+        required: true
+        type: string
+    outputs:
+      skip:
+        description: "'true' when this exact code has already passed"
+        value: ${{ jobs.check.outputs.skip }}
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.lookup.outputs.skip }}
+    steps:
+    - name: Look for a successful run on identical code
+      id: lookup
+      env:
+        GH_TOKEN: ${{ github.token }}
+        WORKFLOW: ${{ inputs.workflow }}
+      run: |
+        skip=false
+        # Scheduled and manual runs exist to re-check unchanged code.
+        if [ "$GITHUB_EVENT_NAME" = schedule ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+          echo "$GITHUB_EVENT_NAME run: always checking"
+        elif tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha) &&
+             runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW/runs?status=success&per_page=100" \
+               --jq '.workflow_runs[] | "\(.head_commit.tree_id) \(.html_url)"'); then
+          echo "Tree of this code: $tree"
+          match=$(awk -v t="$tree" '$1 == t { print $2; exit }' <<<"$runs")
+          if [ -n "$match" ]; then
+            skip=true
+            echo "Already passed on identical code: $match" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No earlier success on this code: checking"
+          fi
+        else
+          echo "::warning::Could not look up earlier runs, so checking anyway"
+        fi
+        echo "skip=$skip" >> "$GITHUB_OUTPUT"
