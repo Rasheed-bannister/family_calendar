@@ -66,7 +66,6 @@
     padding: 16px;
     background: rgba(0, 0, 0, 0.6);
     backdrop-filter: blur(5px);
-    -webkit-backdrop-filter: blur(5px);
   }
   .backdrop.keyboard-room {
     align-items: flex-start;

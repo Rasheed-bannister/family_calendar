@@ -395,7 +395,6 @@
     border-radius: 50%;
     background: rgba(255, 255, 255, 0.1);
     backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
     color: rgba(255, 255, 255, 0.45);
     font-size: 18px;
     line-height: 1;
@@ -431,7 +430,6 @@
     overflow-y: auto;
     background: var(--panel-bg);
     backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
     border: 1px solid var(--glass-border);
     border-radius: var(--radius);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
