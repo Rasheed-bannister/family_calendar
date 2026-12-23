@@ -199,8 +199,7 @@
 </script>
 
 <div
-  class="keyboard"
-  class:visible={keyboard.open}
+  class={["keyboard", { visible: keyboard.open }]}
   bind:this={root}
   role="group"
   aria-label="On-screen keyboard"

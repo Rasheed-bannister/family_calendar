@@ -44,7 +44,7 @@
 
 <Slideshow />
 
-<div class="ui" class:hidden={!display.uiVisible} aria-hidden={!display.uiVisible}>
+<div class={["ui", { hidden: !display.uiVisible }]} aria-hidden={!display.uiVisible}>
   {#if ready}
     <main class="layout">
       <section class="column column-main">

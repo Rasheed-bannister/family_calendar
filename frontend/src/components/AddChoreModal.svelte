@@ -80,8 +80,7 @@
       required
       bind:value={text}
       bind:this={textField}
-      onfocus={(e) => keyboard.show(e.currentTarget, { onEnter: () => void submit() })}
-    ></textarea>
+      onfocus={(e) => keyboard.show(e.currentTarget, { onEnter: () => void submit() })}></textarea>
 
     <div class="actions">
       <button type="button" class="btn" onclick={close}>Cancel</button>

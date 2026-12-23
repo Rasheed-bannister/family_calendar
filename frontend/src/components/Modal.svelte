@@ -30,8 +30,7 @@
 
 {#if open}
   <div
-    class="backdrop"
-    class:keyboard-room={keyboardRoom}
+    class={["backdrop", { "keyboard-room": keyboardRoom }]}
     role="presentation"
     transition:fade={{ duration: 150 }}
     onpointerdown={(e) => {
