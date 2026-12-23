@@ -28,7 +28,7 @@
   });
 </script>
 
-<div class="weather glass" class:night={current && !current.is_day}>
+<div class={["weather glass", { night: current && !current.is_day }]}>
   {#if weather.available && current && today}
     <div class="current">
       <div class="day-title">

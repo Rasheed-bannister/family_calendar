@@ -156,8 +156,7 @@
   {#if current}
     {#key current.seq}
       <div
-        class="slide"
-        class:kb={kenBurns}
+        class={["slide", { kb: kenBurns }]}
         style:z-index={current.seq}
         style:--kb-scale={current.kb.scale}
         style:--kb-x="{current.kb.x}%"

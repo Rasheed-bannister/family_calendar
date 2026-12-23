@@ -102,9 +102,10 @@
         {#each week as cell, d (cell?.date ?? `blank-${w}-${d}`)}
           {#if cell}
             <div
-              class="cell"
-              class:today={cell.is_today}
-              class:selected={calendar.selectedDate === cell.date}
+              class={[
+                "cell",
+                { today: cell.is_today, selected: calendar.selectedDate === cell.date },
+              ]}
               role="button"
               tabindex="0"
               onclick={() => selectCell(cell)}
