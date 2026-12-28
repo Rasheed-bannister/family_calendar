@@ -1,8 +1,8 @@
 name: Dependency Audit
 
 # Separate from security.yml because its result depends on newly published
-# advisories, not just on the code. While an advisory has no fix this stays red,
-# and in security.yml that would stop identical code from ever counting as passed.
+# advisories, not just on the code. While an advisory has no fix this stays red
+# (unless it is explicitly excepted below), and in security.yml that would stop identical code from ever counting as passed.
 #
 # Not run on staging -> main: the PRs into staging and the daily run cover it.
 
@@ -52,10 +52,16 @@ jobs:
     #
     # Writes the report for the artifact, then re-runs to gate. The first run is
     # allowed to fail so a finding still produces an uploadable report.
+    #
+    # Temporary exception, applied to the gate only (the report still lists it):
+    # - CVE-2026-137940 (Pillow <=13.0.0): ImageMath integer divide/modulo crash.
+    #   No fixed release exists yet, and neither this app nor its dependencies use
+    #   ImageMath. Remove once a patched Pillow ships (expected in 13.1.0) and
+    #   raise the Pillow floor in pyproject.toml.
     - name: Run pip-audit
       run: |
         uv run pip-audit --desc --format json --output audit-report.json || true
-        uv run pip-audit --desc
+        uv run pip-audit --desc --ignore-vuln CVE-2026-137940
 
     - name: Upload pip-audit results
       uses: actions/upload-artifact@v7
